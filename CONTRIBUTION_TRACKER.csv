@@ -1,0 +1,6 @@
+Member name,GitHub username,Assigned module,Files worked on,Actual work completed,Branch name,Pull request link,Commit references,Testing responsibility
+[Leader Name],[username],Initial commit (generated starter project),All files in initial commit,Pushed starter project as initial commit (not individual work),main,N/A,[initial commit hash],N/A
+[Member 1 Name],[username],Database & SQL,[files],[real work],feature/database-constraints,[PR URL],[commit hashes],Run database/01-06 on fresh DB and database/08_test_cases.sql
+[Member 2 Name],[username],Backend API,[files],[real work],feature/backend-api,[PR URL],[commit hashes],npm test in backend (with and without RUN_DB_TESTS) and API endpoint testing
+[Member 3 Name],[username],Frontend,[files],[real work],feature/frontend-pages,[PR URL],[commit hashes],Browser testing of main pages for every role
+[Member 4 Name],[username],Integration billing lab & testing,[files],[real work],feature/billing-testing,[PR URL],[commit hashes],End-to-end edge-case testing and testing report

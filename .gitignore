@@ -1,0 +1,31 @@
+# Dependencies (re-created with "npm install")
+node_modules/
+
+# Environment files - contain passwords and secrets. NEVER commit these.
+.env
+.env.local
+.env.*.local
+
+# Build output
+frontend/dist/
+dist/
+
+# Logs and caches
+npm-debug.log*
+*.log
+.vite/
+.cache/
+coverage/
+
+# Editor / OS files
+.idea/
+.DS_Store
+Thumbs.db
+
+# Database backups (may contain real data)
+*.dump
+backups/
+
+# All environment-specific secrets
+.env.*
+!.env.example
