@@ -3,8 +3,8 @@ node_modules/
 
 # Environment files - contain passwords and secrets. NEVER commit these.
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 
 # Build output
 frontend/dist/
@@ -25,7 +25,3 @@ Thumbs.db
 # Database backups (may contain real data)
 *.dump
 backups/
-
-# All environment-specific secrets
-.env.*
-!.env.example
