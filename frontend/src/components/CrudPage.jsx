@@ -65,6 +65,24 @@ export default function CrudPage({
   const [success, setSuccess] = useState('');
   const [search, setSearch] = useState('');
   const [filterValues, setFilterValues] = useState({});
+const apiFilterValues = Object.fromEntries(
+  Object.entries(filterValues).filter(
+    ([name]) => !filters.some((f) => f.name === name && f.type === 'date')
+  )
+);
+
+const displayRows = useMemo(() => {
+  const dateFilters = filters.filter((f) => f.type === 'date' && filterValues[f.name]);
+  return rows.filter((row) =>
+    dateFilters.every((f) => {
+      const value = String(row[f.field] || '').slice(0, 10);
+      return f.operator === 'to'
+        ? value <= filterValues[f.name]
+        : value >= filterValues[f.name];
+    })
+  );
+}, [rows, filters, filterValues]);
+
 
   const [modal, setModal] = useState(null); // { mode: 'create'|'edit', row }
   const [form, setForm] = useState({});
@@ -100,14 +118,14 @@ export default function CrudPage({
     setLoading(true);
     setError('');
     try {
-      const data = await api.get(endpoint, { ...JSON.parse(baseKey), ...filterValues, search });
+const data = await api.get(endpoint, { ...JSON.parse(baseKey), ...apiFilterValues, search });
       setRows(data);
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
     }
-  }, [endpoint, filterValues, search, baseKey]);
+  }, [endpoint, apiFilterValues, search, baseKey]);
 
   // wait 300 ms after typing before searching
   useEffect(() => {
@@ -280,35 +298,71 @@ export default function CrudPage({
             onChange={(e) => setSearch(e.target.value)}
             aria-label="Search"
           />
-          {filters.map((f) => (
+         
+          <span className="muted count">{loading ? '' : `${displayRows.length} record(s)`}</span>
+        </div>
+
+      
+{loading ? (
+  <Loading />
+) : (
+  <>
+    {filters.length > 0 && (
+      <div className="toolbar">
+        {filters.map((f) =>
+          f.type === 'date' ? (
+            <input
+              key={f.name}
+              type="date"
+              value={filterValues[f.name] || ''}
+              onChange={(e) =>
+                setFilterValues((prev) => ({
+                  ...prev,
+                  [f.name]: e.target.value
+                }))
+              }
+              aria-label={f.label}
+              title={f.label}
+            />
+          ) : (
             <select
               key={f.name}
               value={filterValues[f.name] || ''}
-              onChange={(e) => setFilterValues((prev) => ({ ...prev, [f.name]: e.target.value }))}
+              onChange={(e) =>
+                setFilterValues((prev) => ({
+                  ...prev,
+                  [f.name]: e.target.value
+                }))
+              }
               aria-label={f.label}
             >
               <option value="">All {f.label}</option>
+
               {optionsForField(f, lookups, {}, 'filter').map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}
                 </option>
               ))}
             </select>
-          ))}
-          <span className="muted count">{loading ? '' : `${rows.length} record(s)`}</span>
-        </div>
-
-        {loading ? (
-          <Loading />
-        ) : (
-          <DataTable
-            columns={columns}
-            rows={rows}
-            rowKey={idField}
-            actions={showActions ? renderActions : null}
-            emptyText={search || Object.values(filterValues).some(Boolean) ? 'Try a different search or filter.' : emptyText}
-          />
+          )
         )}
+      </div>
+    )}
+
+    <DataTable
+      columns={columns}
+      rows={displayRows}
+      rowKey={idField}
+      actions={showActions ? renderActions : null}
+      emptyText={
+        search || Object.values(filterValues).some(Boolean)
+          ? 'Try a different search or filter.'
+          : emptyText
+      }
+    />
+  </>
+)}
+
       </div>
 
       {modal && (
