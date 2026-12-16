@@ -166,18 +166,55 @@ macOS and Android, but appeared as empty boxes in the Linux test browser, which 
 
 | # | Action | Expected | ✓ |
 |---|---|---|---|
-| 1 | Log in as `admin` / `Password@123` | Dashboard with statistics | ☐ |
-| 2 | Log in with a wrong password | "Invalid username or password" | ☐ |
-| 3 | Add a patient with an empty form | Red messages under required fields | ☐ |
-| 4 | Add the same patient twice | "This patient is already registered" | ☐ |
-| 5 | Book a doctor at an already-booked slot | "The doctor already has an appointment…" | ☐ |
-| 6 | Book Dr. Zainab Ali (On Leave) | "…not available for appointments" | ☐ |
-| 7 | Admit a patient; open Rooms | Room shows Occupied | ☐ |
-| 8 | Discharge the patient | Room shows Available | ☐ |
-| 9 | Create a bill with 2 items and a discount | Total and net calculated | ☐ |
-| 10 | Pay more than the balance | "Payment amount exceeds the outstanding balance" | ☐ |
-| 11 | Pay part of the balance | Bill becomes "Partially Paid" | ☐ |
-| 12 | Delete patient "Ali Hassan" | "…other records depend on it" | ☐ |
-| 13 | Log in as `patient.ali` | Only Ali's appointments/bills | ☐ |
-| 14 | As patient, open `/users` in the address bar | "Access denied" | ☐ |
-| 15 | Resize browser to phone width | Menu button (☰) and stacked tables | ☐ |
+| 1 | Log in as `admin` / `Password@123` | Dashboard with statistics | ✓ |
+| 2 | Log in with a wrong password | "Invalid username or password" | ✓ |
+| 3 | Add a patient with an empty form | Red messages under required fields | ✓ |
+| 4 | Add the same patient twice | "This patient is already registered" | ✓ |
+| 5 | Book a doctor at an already-booked slot | "The doctor already has an appointment…" | ✓ |
+| 6 | Book Dr. Zainab Ali (On Leave) | "…not available for appointments" | ✓ |
+| 7 | Admit a patient; open Rooms | Room shows Occupied | ✓ |
+| 8 | Discharge the patient | Room shows Available | ✓ |
+| 9 | Create a bill with 2 items and a discount | Total and net calculated | ✓ |
+| 10 | Pay more than the balance | "Payment amount exceeds the outstanding balance" | ✓ |
+| 11 | Pay part of the balance | Bill becomes "Partially Paid" | ✓ |
+| 12 | Delete patient "Ali Hassan" | "…other records depend on it" | ✓ |
+| 13 | Log in as `patient.ali` | Only Ali's appointments/bills | ✓ |
+| 14 | As patient, open `/users` in the address bar | "Access denied" | ✓ |
+| 15 | Resize browser to phone width | Menu button (☰) and stacked tables | ✓ |
+---
+
+## 6. Additional Windows Testing – Moosa
+
+**Testing environment:**
+- Operating System: Windows
+- Node.js: 26.13.1
+- Database: MySQL
+- Project: SmartCare Hospital Management System
+
+### Database verification
+- Database connection: Successful
+- Expected tables: 18
+- Tables found: 18
+- Result: PASS
+
+### Backend verification
+- API root endpoint: HTTP 200 OK
+- API response: SmartCare Hospital Management System API is running
+- Patient endpoint: Authentication required
+- Doctor endpoint: Authentication required
+- Result: Initial checks successful
+
+### Frontend integration verification
+- Login: PASS
+- Dashboard: PASS
+- Patient list: PASS
+- Doctor list: PASS
+- Patient registration: PASS
+- Appointment creation: PASS
+- Logout: PASS
+
+### Port configuration observation
+Port 5000 was already occupied by a running Node.js process. The existing SmartCare API responded successfully on that port.
+
+### Conclusion
+Initial Windows environment testing and frontend integration checks were successful. Further automated backend testing, frontend production build verification and deployment checks remain pending.
