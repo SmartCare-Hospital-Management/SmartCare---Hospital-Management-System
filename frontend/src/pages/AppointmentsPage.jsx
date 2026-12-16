@@ -56,9 +56,11 @@ export default function AppointmentsPage() {
       fields={fields}
       toForm={(row) => ({ ...row, appointment_time: String(row.appointment_time).slice(0, 5) })}
       filters={[
-        { name: 'status', label: 'statuses', options: APPOINTMENT_STATUS },
-        { name: 'doctor_id', label: 'doctors', optionsFrom: doctorSource },
-      ]}
+  { name: 'status', label: 'statuses', options: APPOINTMENT_STATUS },
+  { name: 'doctor_id', label: 'doctors', optionsFrom: doctorSource },
+  { name: 'date_from', label: 'From date', type: 'date', field: 'appointment_date', operator: 'from' },
+  { name: 'date_to', label: 'To date', type: 'date', field: 'appointment_date', operator: 'to' },
+]}
       searchPlaceholder="Search by patient, doctor or reason..."
       canDeleteRow={(r) => !r.record_id && !r.bill_id}
       deleteMessage={(r) => `Delete the appointment of ${r.patient_name} on ${formatDate(r.appointment_date)}? (Tip: you can also set its status to Cancelled.)`}
