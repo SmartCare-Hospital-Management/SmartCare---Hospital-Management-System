@@ -1,14 +1,6 @@
 // ---------------------------------------------------------------------
 // CrudPage: one reusable screen for "list + search + filter + add +
 // edit + delete". Every module page passes a small configuration:
-//
-//   title, endpoint ('/patients'), idField ('patient_id'),
-//   module (key in config/permissions.js),
-//   columns  -> table columns
-//   fields   -> form fields (see utils/validation.js for the options)
-//   filters  -> dropdown filters above the table
-//   itemsConfig -> line items in the create form (prescriptions, bills ...)
-//   rowActions  -> extra buttons per row (e.g. "Discharge")
 // ---------------------------------------------------------------------
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../services/api';
@@ -24,6 +16,8 @@ import Modal from './Modal';
 import ConfirmDialog from './ConfirmDialog';
 import RecordForm from './RecordForm';
 import ItemsEditor from './ItemsEditor';
+
+const EMPTY_ARRAY = [];
 
 function initialForm(fields, mode) {
   const form = {};
@@ -42,11 +36,11 @@ export default function CrudPage({
   idField,
   module,
   columns,
-  fields = [],
-  filters = [],
+  fields = EMPTY_ARRAY,
+  filters = EMPTY_ARRAY,
   searchPlaceholder = 'Search...',
   itemsConfig,
-  rowActions = [],
+  rowActions = EMPTY_ARRAY,
   detailFields,
   toForm,
   toPayload,
@@ -65,26 +59,36 @@ export default function CrudPage({
   const [success, setSuccess] = useState('');
   const [search, setSearch] = useState('');
   const [filterValues, setFilterValues] = useState({});
-const apiFilterValues = Object.fromEntries(
-  Object.entries(filterValues).filter(
-    ([name]) => !filters.some((f) => f.name === name && f.type === 'date')
-  )
-);
 
-const displayRows = useMemo(() => {
-  const dateFilters = filters.filter((f) => f.type === 'date' && filterValues[f.name]);
-  return rows.filter((row) =>
-    dateFilters.every((f) => {
-      const value = String(row[f.field] || '').slice(0, 10);
-      return f.operator === 'to'
-        ? value <= filterValues[f.name]
-        : value >= filterValues[f.name];
-    })
+  // FIX 1: memoize apiFilterValues and use a stable string key
+  const apiFilterValues = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(filterValues).filter(
+          ([name, value]) =>
+            value !== '' &&
+            value !== undefined &&
+            value !== null &&
+            !filters.some((f) => f.name === name && f.type === 'date')
+        )
+      ),
+    [filterValues, filters]
   );
-}, [rows, filters, filterValues]);
+  const apiFilterKey = JSON.stringify(apiFilterValues);
 
+  const displayRows = useMemo(() => {
+    const dateFilters = filters.filter((f) => f.type === 'date' && filterValues[f.name]);
+    return rows.filter((row) =>
+      dateFilters.every((f) => {
+        const value = String(row[f.field] || '').slice(0, 10);
+        return f.operator === 'to'
+          ? value <= filterValues[f.name]
+          : value >= filterValues[f.name];
+      })
+    );
+  }, [rows, filters, filterValues]);
 
-  const [modal, setModal] = useState(null); // { mode: 'create'|'edit', row }
+  const [modal, setModal] = useState(null);
   const [form, setForm] = useState({});
   const [items, setItems] = useState([]);
   const [formErrors, setFormErrors] = useState({});
@@ -100,7 +104,7 @@ const displayRows = useMemo(() => {
   const allowEdit = can(user, module, 'edit') && fields.some((f) => f.showOn !== 'create');
   const allowDelete = can(user, module, 'delete');
 
-  // ----- dropdown data (for form fields, item fields and filters) -----
+  // ----- dropdown data -----
   const lookupSources = useMemo(() => {
     const sources = {};
     const all = [...fields, ...(itemsConfig ? itemsConfig.fields : []), ...filters];
@@ -112,20 +116,25 @@ const displayRows = useMemo(() => {
   const { lookups, reload: reloadLookups } = useLookups(lookupSources);
 
   // ----- load table rows -----
-  // (baseParams is compared as text so a new object with the same values does not reload)
   const baseKey = JSON.stringify(baseParams || {});
+
+  // FIX 2: depend only on primitive strings so `load` is stable
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-const data = await api.get(endpoint, { ...JSON.parse(baseKey), ...apiFilterValues, search });
+      const data = await api.get(endpoint, {
+        ...JSON.parse(baseKey),
+        ...JSON.parse(apiFilterKey),
+        search,
+      });
       setRows(data);
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
     }
-  }, [endpoint, apiFilterValues, search, baseKey]);
+  }, [endpoint, apiFilterKey, search, baseKey]);
 
   // wait 300 ms after typing before searching
   useEffect(() => {
@@ -133,7 +142,7 @@ const data = await api.get(endpoint, { ...JSON.parse(baseKey), ...apiFilterValue
     return () => clearTimeout(timer);
   }, [load, reloadKey]);
 
-  // hide the success message after a few seconds
+  // hide success message after a few seconds
   useEffect(() => {
     if (!success) return undefined;
     const timer = setTimeout(() => setSuccess(''), 4000);
@@ -194,7 +203,6 @@ const data = await api.get(endpoint, { ...JSON.parse(baseKey), ...apiFilterValue
       return;
     }
 
-    // only send visible fields
     let payload = {};
     fields.forEach((f) => {
       if (isFieldVisible(f, form, mode)) payload[f.name] = form[f.name];
@@ -298,71 +306,69 @@ const data = await api.get(endpoint, { ...JSON.parse(baseKey), ...apiFilterValue
             onChange={(e) => setSearch(e.target.value)}
             aria-label="Search"
           />
-         
-          <span className="muted count">{loading ? '' : `${displayRows.length} record(s)`}</span>
+          <span className="muted count">
+            {loading ? (rows.length > 0 ? 'Updating...' : '') : `${displayRows.length} record(s)`}
+          </span>
         </div>
 
-      
-{loading ? (
-  <Loading />
-) : (
-  <>
-    {filters.length > 0 && (
-      <div className="toolbar">
-        {filters.map((f) =>
-          f.type === 'date' ? (
-            <input
-              key={f.name}
-              type="date"
-              value={filterValues[f.name] || ''}
-              onChange={(e) =>
-                setFilterValues((prev) => ({
-                  ...prev,
-                  [f.name]: e.target.value
-                }))
-              }
-              aria-label={f.label}
-              title={f.label}
-            />
-          ) : (
-            <select
-              key={f.name}
-              value={filterValues[f.name] || ''}
-              onChange={(e) =>
-                setFilterValues((prev) => ({
-                  ...prev,
-                  [f.name]: e.target.value
-                }))
-              }
-              aria-label={f.label}
-            >
-              <option value="">All {f.label}</option>
-
-              {optionsForField(f, lookups, {}, 'filter').map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          )
+        {/* FIX 3: filters outsie the loading */}
+        {filters.length > 0 && (
+          <div className="toolbar">
+            {filters.map((f) =>
+              f.type === 'date' ? (
+                <input
+                  key={f.name}
+                  type="date"
+                  value={filterValues[f.name] || ''}
+                  onChange={(e) =>
+                    setFilterValues((prev) => ({
+                      ...prev,
+                      [f.name]: e.target.value,
+                    }))
+                  }
+                  aria-label={f.label}
+                  title={f.label}
+                />
+              ) : (
+                <select
+                  key={f.name}
+                  value={filterValues[f.name] || ''}
+                  onChange={(e) =>
+                    setFilterValues((prev) => ({
+                      ...prev,
+                      [f.name]: e.target.value,
+                    }))
+                  }
+                  aria-label={f.label}
+                >
+                  <option value="">All {f.label}</option>
+                  {optionsForField(f, lookups, {}, 'filter').map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              )
+            )}
+          </div>
         )}
-      </div>
-    )}
 
-    <DataTable
-      columns={columns}
-      rows={displayRows}
-      rowKey={idField}
-      actions={showActions ? renderActions : null}
-      emptyText={
-        search || Object.values(filterValues).some(Boolean)
-          ? 'Try a different search or filter.'
-          : emptyText
-      }
-    />
-  </>
-)}
-
+        {/* FIX 4: on initial load only */}
+        {loading && rows.length === 0 ? (
+          <Loading />
+        ) : (
+          <DataTable
+            columns={columns}
+            rows={displayRows}
+            rowKey={idField}
+            actions={showActions ? renderActions : null}
+            emptyText={
+              search || Object.values(filterValues).some(Boolean)
+                ? 'Try a different search or filter.'
+                : emptyText
+            }
+          />
+        )}
       </div>
 
       {modal && (
