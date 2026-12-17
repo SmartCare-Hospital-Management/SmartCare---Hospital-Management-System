@@ -1,36 +1,53 @@
-// ---------------------------------------------------------------------
-// Loads the data needed for dropdowns (e.g. list of departments).
-//   sources = { department_id: { endpoint: '/departments', ... }, ... }
-// Returns { lookups: { department_id: [rows] }, reload }
-// ---------------------------------------------------------------------
+
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../services/api';
 
-export function useLookups(sources) {
+export function useLookups(sources = {}) {
   const [lookups, setLookups] = useState({});
-  // A stable key so the effect only re-runs when the sources really change
-  const key = useMemo(
-    () => JSON.stringify(Object.entries(sources).map(([n, s]) => [n, s.endpoint, s.params || null])),
-    [sources]
+
+  // Create a stable key from the actual lookup request configuration.
+  const sourceKey = JSON.stringify(
+    Object.entries(sources).map(([name, source]) => [
+      name,
+      source.endpoint,
+      source.params ?? null,
+    ])
+  );
+
+  // Keep the request configuration stable when its contents haven't changed.
+  const sourceEntries = useMemo(
+    () => JSON.parse(sourceKey),
+    [sourceKey]
   );
 
   const reload = useCallback(async () => {
-    const entries = Object.entries(sources);
     const results = await Promise.all(
-      entries.map(([, s]) => api.get(s.endpoint, s.params).catch(() => []))
+      sourceEntries.map(async ([, endpoint, params]) => {
+        try {
+          return await api.get(endpoint, params);
+        } catch (error) {
+          console.error(`Failed to load lookup: ${endpoint}`, error);
+          return [];
+        }
+      })
     );
+
     const next = {};
-    entries.forEach(([name], i) => {
-      next[name] = results[i];
+
+    sourceEntries.forEach(([name], index) => {
+      next[name] = results[index];
     });
+
     setLookups(next);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [sourceEntries]);
 
   useEffect(() => {
-    if (Object.keys(sources).length > 0) reload();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+    if (sourceEntries.length > 0) {
+      reload();
+    } else {
+      setLookups({});
+    }
+  }, [reload, sourceEntries.length]);
 
   return { lookups, reload };
 }
@@ -38,18 +55,34 @@ export function useLookups(sources) {
 /** Turns lookup rows into <option> items for one field */
 export function optionsForField(field, lookups, form, mode) {
   if (field.options) {
-    const list = typeof field.options === 'function' ? field.options(form, mode) : field.options;
-    return list.map((o) => (typeof o === 'object' ? o : { value: o, label: o }));
+    const list =
+      typeof field.options === 'function'
+        ? field.options(form, mode)
+        : field.options;
+
+    return list.map((option) =>
+      typeof option === 'object'
+        ? option
+        : { value: option, label: option }
+    );
   }
+
   if (field.optionsFrom) {
-    const src = field.optionsFrom;
+    const source = field.optionsFrom;
     const rows = lookups[field.name] || [];
+
     return rows
-      .filter((row) => !src.filter || src.filter(row, form, mode))
+      .filter(
+        (row) => !source.filter || source.filter(row, form, mode)
+      )
       .map((row) => ({
-        value: row[src.value],
-        label: typeof src.label === 'function' ? src.label(row) : row[src.label],
+        value: row[source.value],
+        label:
+          typeof source.label === 'function'
+            ? source.label(row)
+            : row[source.label],
       }));
   }
+
   return [];
 }
